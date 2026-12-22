@@ -13,10 +13,7 @@ VERSION="$(tr -d '[:space:]' < VERSION)"
 # Spotlight skips .noindex folders, so local builds stay out of search next to the installed app.
 APP="dist.noindex/${APP_NAME}.app"
 
-# SwiftPM's link records the deployment target as the SDK version, and macOS picks an app's look and behaviour
-# (Liquid Glass from 26) by that recorded version, so the real SDK version is passed to the linker.
-MIN_MACOS="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
-BUILD_FLAGS=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$(xcrun --sdk macosx --show-sdk-version)")
+BUILD_FLAGS=(-c release)
 SIGN_FLAGS=(--force --sign "$CODESIGN_IDENTITY" --identifier "$BUNDLE_ID")
 if [[ "${RELEASE:-}" == "1" ]]; then
     # Notarisation needs the hardened runtime and a timestamp; the runtime needs the calendar entitlement.
@@ -32,7 +29,11 @@ BIN_DIR="$(swift build "${BUILD_FLAGS[@]}" --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+# SwiftPM's link records the deployment target as the SDK version, and macOS picks an app's look (Liquid Glass from 26)
+# by that recorded version, so the real one is set after linking; linker flags reach the linker differently per Swift.
+MIN_MACOS="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
+vtool -set-build-version macos "$MIN_MACOS" "$(xcrun --sdk macosx --show-sdk-version)" -replace \
+    -output "$APP/Contents/MacOS/$APP_NAME" "$BIN_DIR/$APP_NAME"
 cp Resources/Icons/*.pdf Resources/Icons/AppIcon.icns "$APP/Contents/Resources/"
 sed -e "s/__VERSION__/$VERSION/g" -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 # plutil takes each value as one argument, so any character in the client values is stored as is.

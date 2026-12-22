@@ -1,6 +1,6 @@
 name: CI
 
-# Tests and builds every pull request on the release runner, whose Xcode can be older than local ones.
+# Tests and builds every pull request on the same runner and Xcode as releases.
 on:
   pull_request:
 
@@ -13,7 +13,7 @@ defaults:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -29,7 +29,11 @@ BIN_DIR="$(swift build "${BUILD_FLAGS[@]}" --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
+# SwiftPM's link records the deployment target as the SDK version, and macOS picks an app's look (Liquid Glass from 26)
+# by that recorded version, so the real one is set after linking; linker flags reach the linker differently per Swift.
+MIN_MACOS="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
+vtool -set-build-version macos "$MIN_MACOS" "$(xcrun --sdk macosx --show-sdk-version)" -replace \
+    -output "$APP/Contents/MacOS/$APP_NAME" "$BIN_DIR/$APP_NAME"
 cp Resources/Icons/*.pdf Resources/Icons/AppIcon.icns "$APP/Contents/Resources/"
 sed -e "s/__VERSION__/$VERSION/g" -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 # plutil takes each value as one argument, so any character in the client values is stored as is.

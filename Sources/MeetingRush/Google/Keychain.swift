@@ -3,7 +3,12 @@ import Security
 
 /// Stores one generic-password item per service and account in the login keychain.
 enum Keychain {
-    static func read(service: String, account: String) -> Data? {
+    struct ReadError: Error {
+        let status: OSStatus
+    }
+
+    /// The item's data, or nil when there's no such item; throws when the item exists but can't be read.
+    static func read(service: String, account: String) throws -> Data? {
         var result: CFTypeRef?
         let status = SecItemCopyMatching([
             kSecClass: kSecClassGenericPassword,
@@ -12,7 +17,13 @@ enum Keychain {
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne,
         ] as CFDictionary, &result)
-        return status == errSecSuccess ? result as? Data : nil
+        if status == errSecItemNotFound {
+            return nil
+        }
+        guard status == errSecSuccess, let data = result as? Data else {
+            throw ReadError(status: status)
+        }
+        return data
     }
 
     static func write(_ data: Data, service: String, account: String) {

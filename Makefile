@@ -1,6 +1,6 @@
 # Optional, untracked overrides such as CODESIGN_IDENTITY.
 -include local.mk
-export BUNDLE_ID CODESIGN_IDENTITY RELEASE
+export BUNDLE_ID CODESIGN_IDENTITY RELEASE GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
 
 APP := dist.noindex/MeetingRush.app
 INSTALL_DIR ?= $(HOME)/Applications

@@ -60,7 +60,29 @@ The cask therefore removes the quarantine flag after installing, until releases 
 Apple Development certificates expire after a year.
 When it does, create a new one and repeat this step; the next release asks for calendar access once more.
 
-### 3. Optional: sign local builds the same way
+### 3. Add the built-in Google client
+
+Releases embed MeetingRush's own Google OAuth client, so users can connect Google Calendar without a Google Cloud project of their own.
+The release workflow fails without it.
+
+1. Sign in to the [Google Cloud console](https://console.cloud.google.com/) with the MeetingRush Google account, and create or open the MeetingRush project.
+2. Enable the **Google Calendar API**, fill in **Branding**, set **Audience** to **External**, and declare the `https://www.googleapis.com/auth/calendar.readonly` scope under **Data access**.
+3. Click **Publish app**.
+   Until Google verifies it, users see a "Google hasn't verified this app" warning when they connect, and Google limits it to 100 users in total.
+4. Under **Clients**, create a client of type **Desktop app**, then add its ID and secret to the `release` environment:
+
+   ```sh
+   gh secret set GOOGLE_CLIENT_ID --env release --repo meetingrush/meetingrush
+   gh secret set GOOGLE_CLIENT_SECRET --env release --repo meetingrush/meetingrush
+   ```
+
+Google doesn't treat a desktop client's secret as confidential, and anyone can read it from the app bundle.
+Keeping it out of the repository only means it can be rotated without a code change.
+Anyone can also reuse the client from the app bundle, and their sign-ins count towards the 100-user limit, which is one reason to complete Google's verification.
+Rotating the secret keeps users connected.
+Replacing the client means every user has to connect their Google accounts again, because a refresh token works only with the client that issued it.
+
+### 4. Optional: sign local builds the same way
 
 To stop macOS asking for calendar access after every local rebuild, add the identity to an untracked `local.mk` in each worktree:
 

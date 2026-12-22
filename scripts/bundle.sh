@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds dist.noindex/MeetingRush.app from source.
-# Env: BUNDLE_ID, CODESIGN_IDENTITY (default "-", ad-hoc), RELEASE=1 for a distributable build.
+# Env: BUNDLE_ID, CODESIGN_IDENTITY (default "-", ad-hoc), RELEASE=1 for a distributable build,
+# GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for the built-in Google OAuth client (unset in dev builds).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -34,6 +35,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 cp Resources/Icons/*.pdf Resources/Icons/AppIcon.icns "$APP/Contents/Resources/"
 sed -e "s/__VERSION__/$VERSION/g" -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" Resources/Info.plist > "$APP/Contents/Info.plist"
+# plutil takes each value as one argument, so any character in the client values is stored as is.
+plutil -replace MRGoogleClientID -string "${GOOGLE_CLIENT_ID:-}" "$APP/Contents/Info.plist"
+plutil -replace MRGoogleClientSecret -string "${GOOGLE_CLIENT_SECRET:-}" "$APP/Contents/Info.plist"
 
 codesign "${SIGN_FLAGS[@]}" "$APP"
 echo "Built $APP $VERSION (signing identity: $CODESIGN_IDENTITY${RELEASE:+, release})"

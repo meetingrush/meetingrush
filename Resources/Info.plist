@@ -20,6 +20,10 @@
     <string>__VERSION__</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
+    <key>MRGoogleClientID</key>
+    <string></string>
+    <key>MRGoogleClientSecret</key>
+    <string></string>
     <key>LSUIElement</key>
     <true/>
     <key>NSCalendarsFullAccessUsageDescription</key>

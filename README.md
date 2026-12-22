@@ -18,18 +18,27 @@ The app installs into `/Applications` and runs on Apple silicon and Intel Macs w
 ## Google Calendar
 
 MeetingRush can read Google Calendar through Google's API, which also picks up Meet links reliably.
-It signs in with an OAuth client from your own Google Cloud project:
-
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project.
-2. Under **APIs & Services → Library**, enable the **Google Calendar API**.
-3. Under **Google Auth Platform**, fill in **Branding** (an app name and your email) and set **Audience** to **External**.
-   Then either add yourself as a test user, in which case Google signs you out every 7 days, or click **Publish app**, which shows an "unverified app" warning once when you connect and doesn't expire.
-4. Under **Clients**, create a client of type **Desktop app** and copy its client ID and secret.
-5. In MeetingRush, open **Settings → Google Calendar**, paste both, and click **Connect Google Account…**.
+Open **Settings → Google Calendar** and click **Connect Google Account…**.
+Released builds include MeetingRush's own OAuth client, so there's nothing to set up.
+While the app is unverified, Google shows a "Google hasn't verified this app" warning when you connect, and Google limits it to 100 users in total.
 
 MeetingRush only asks for read-only calendar access.
 A Google Workspace admin may need to allow the client before a work account can connect.
 If the same account is also added to Calendar.app, each meeting still alerts once.
+
+### Using your own OAuth client
+
+Builds without the built-in client, such as `make run`, need your own, and you can use one in any build:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project.
+2. Under **APIs & Services → Library**, enable the **Google Calendar API**.
+3. Under **Google Auth Platform**, fill in **Branding** (an app name and your email) and set **Audience** to **External**.
+   Then either add yourself as a test user, in which case Google signs you out every 7 days, or click **Publish app**, which shows a "Google hasn't verified this app" warning when you connect and doesn't expire.
+4. Under **Clients**, create a client of type **Desktop app** and copy its client ID and secret.
+5. In MeetingRush, open **Settings → Google Calendar**, expand **Use your own OAuth client** if it's shown, paste both, and click **Connect Google Account…**.
+
+Your own client replaces the built-in one, so accounts connected with the other client must connect again.
+To test the built-in client locally, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to an untracked `local.mk`.
 
 ## Build and run
 

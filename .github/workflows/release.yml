@@ -100,7 +100,19 @@ jobs:
           echo "Signing as $(sed -E 's/.*"(.*)"/\1/' <<< "$IDENTITIES")"
 
       - name: Build
-        run: RELEASE=1 make app
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          # A secret saved as only whitespace would otherwise pass and ship a release with no built-in client.
+          trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+          GOOGLE_CLIENT_ID="$(trim "$GOOGLE_CLIENT_ID")"
+          GOOGLE_CLIENT_SECRET="$(trim "$GOOGLE_CLIENT_SECRET")"
+          if [[ -z "$GOOGLE_CLIENT_ID" || -z "$GOOGLE_CLIENT_SECRET" ]]; then
+            echo "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in the release environment" >&2
+            exit 1
+          fi
+          RELEASE=1 make app
 
       - name: Notarise and package
         env:

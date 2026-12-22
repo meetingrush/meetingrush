@@ -12,7 +12,10 @@ VERSION="$(tr -d '[:space:]' < VERSION)"
 # Spotlight skips .noindex folders, so local builds stay out of search next to the installed app.
 APP="dist.noindex/${APP_NAME}.app"
 
-BUILD_FLAGS=(-c release)
+# SwiftPM's link records the deployment target as the SDK version, and macOS picks an app's look and behaviour
+# (Liquid Glass from 26) by that recorded version, so the real SDK version is passed to the linker.
+MIN_MACOS="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
+BUILD_FLAGS=(-c release -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS" -Xlinker "$(xcrun --show-sdk-version)")
 SIGN_FLAGS=(--force --sign "$CODESIGN_IDENTITY" --identifier "$BUNDLE_ID")
 if [[ "${RELEASE:-}" == "1" ]]; then
     # Notarisation needs the hardened runtime and a timestamp; the runtime needs the calendar entitlement.

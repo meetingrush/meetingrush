@@ -34,16 +34,9 @@ final class MenuPanelController: NSObject {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
 
-        let background = NSVisualEffectView()
-        background.material = .popover
-        background.blendingMode = .behindWindow
-        background.state = .active
-        // A layer corner radius doesn't clip behind-window blur; a mask image does.
-        background.maskImage = Self.roundedMask(radius: Self.cornerRadius)
         hostingView.sizingOptions = [.intrinsicContentSize]
         hostingView.autoresizingMask = [.width, .height]
-        background.addSubview(hostingView)
-        panel.contentView = background
+        panel.contentView = Self.background(containing: hostingView)
 
         hostingView.rootView = AnyView(
             MenuContent(
@@ -108,6 +101,31 @@ final class MenuPanelController: NSObject {
         let x = min(max(anchor.x, visible.minX + Self.screenMargin), visible.maxX - size.width - Self.screenMargin)
         panel.setFrame(NSRect(x: x, y: anchor.y - size.height, width: size.width, height: size.height), display: true)
         panel.invalidateShadow()
+    }
+
+    /// The system glass that the menu bar's own panels use from macOS 26, or the blur that matched them before.
+    private static func background(containing content: NSView) -> NSView {
+        // Swift 6.2 ships with the macOS 26 SDK, the first with NSGlassEffectView, so older toolchains skip this.
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = cornerRadius
+            // The glass pins its content with Auto Layout; a plain container keeps the SwiftUI view's size from
+            // resizing the panel, which layout(size:) alone controls.
+            let container = NSView()
+            container.addSubview(content)
+            glass.contentView = container
+            return glass
+        }
+        #endif
+        let blur = NSVisualEffectView()
+        blur.material = .popover
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        // A layer corner radius doesn't clip behind-window blur; a mask image does.
+        blur.maskImage = roundedMask(radius: cornerRadius)
+        blur.addSubview(content)
+        return blur
     }
 
     private static func roundedMask(radius: CGFloat) -> NSImage {

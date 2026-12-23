@@ -7,25 +7,7 @@ struct GoogleCalendarSettings: View {
 
     var body: some View {
         Form {
-            if google.hasBuiltInClient {
-                accounts
-                Section {
-                    DisclosureGroup("Use your own OAuth client") {
-                        clientFields
-                    }
-                } footer: {
-                    SectionNote("A client entered here replaces the built-in one, and accounts connected with the other client must connect again. [Setup guide](https://github.com/meetingrush/meetingrush#using-your-own-oauth-client)")
-                }
-            } else {
-                Section {
-                    clientFields
-                } header: {
-                    Text("OAuth client")
-                } footer: {
-                    SectionNote("Use a Desktop app OAuth client from your own Google Cloud project. [Setup guide](https://github.com/meetingrush/meetingrush#using-your-own-oauth-client)")
-                }
-                accounts
-            }
+            accounts
 
             ForEach(google.accounts, id: \.self) { account in
                 let calendars = coordinator.calendars.filter { $0.source == GoogleCalendarProvider.sourceID && $0.account == account }
@@ -39,16 +21,10 @@ struct GoogleCalendarSettings: View {
         .formStyle(.grouped)
     }
 
-    @ViewBuilder
-    private var clientFields: some View {
-        TextField("Client ID", text: Binding(get: { google.clientID }, set: { google.clientID = $0 }))
-        SecureField("Client secret", text: Binding(get: { google.clientSecret }, set: { google.clientSecret = $0 }))
-    }
-
     private var accounts: some View {
         Section("Accounts") {
-            if google.usesOwnClient {
-                Text("Using your own OAuth client.")
+            if !google.hasBuiltInClient {
+                Text("This build has no Google OAuth client. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to local.mk.")
                     .foregroundStyle(.secondary)
             }
             ForEach(google.accounts, id: \.self) { account in

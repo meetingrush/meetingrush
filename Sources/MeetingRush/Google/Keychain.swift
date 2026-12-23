@@ -26,16 +26,18 @@ enum Keychain {
         return data
     }
 
-    static func write(_ data: Data, service: String, account: String) {
+    /// Whether the item was saved.
+    @discardableResult
+    static func write(_ data: Data, service: String, account: String) -> Bool {
         let query = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account,
         ] as CFDictionary
-        if SecItemUpdate(query, [kSecValueData: data] as CFDictionary) == errSecItemNotFound {
-            var item = query as! [CFString: Any]
-            item[kSecValueData] = data
-            SecItemAdd(item as CFDictionary, nil)
-        }
+        let status = SecItemUpdate(query, [kSecValueData: data] as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
+        var item = query as! [CFString: Any]
+        item[kSecValueData] = data
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 }

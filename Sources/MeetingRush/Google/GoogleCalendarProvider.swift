@@ -3,7 +3,7 @@ import MeetingRushCore
 import Observation
 
 /// Reads calendars from Google accounts through the Google Calendar API, signing in with the OAuth client built into
-/// the app or with the user's own.
+/// the app.
 @MainActor
 @Observable
 final class GoogleCalendarProvider: CalendarProvider {
@@ -12,24 +12,6 @@ final class GoogleCalendarProvider: CalendarProvider {
 
     /// The client built in at release time; nil unless the build sets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
     static let builtInClient = GoogleClient.builtIn(from: Bundle.main.infoDictionary ?? [:])
-
-    /// The ID of the user's own OAuth client, from a Google Cloud "Desktop app" client; empty to use the built-in one.
-    var clientID: String {
-        didSet {
-            UserDefaults.standard.set(clientID, forKey: Keys.clientID)
-            accessTokens = [:]
-        }
-    }
-
-    /// Google doesn't treat a desktop client's secret as confidential, but it's kept in the keychain all the same.
-    var clientSecret: String {
-        get { secrets.clientSecret }
-        set {
-            secrets.clientSecret = newValue
-            saveSecrets()
-            accessTokens = [:]
-        }
-    }
 
     private(set) var accounts: [String]
     private(set) var isConnecting = false
@@ -53,12 +35,12 @@ final class GoogleCalendarProvider: CalendarProvider {
     private static let signInTimeout: Duration = .seconds(5 * 60)
 
     init() {
-        let clientID = UserDefaults.standard.string(forKey: Keys.clientID) ?? ""
         let accounts = UserDefaults.standard.stringArray(forKey: Keys.accounts) ?? []
-        self.clientID = clientID
         self.accounts = accounts
+        // Releases before the built-in client stored the user's own; saving the secrets again drops its secret.
+        let hadOwnClient = UserDefaults.standard.object(forKey: Keys.legacyClientID) != nil
         // Reading the keychain can prompt after an ad-hoc rebuild, so it's skipped for users who never set up Google.
-        guard !accounts.isEmpty || !clientID.isEmpty else {
+        guard !accounts.isEmpty || hadOwnClient else {
             secrets = Secrets()
             return
         }
@@ -70,14 +52,9 @@ final class GoogleCalendarProvider: CalendarProvider {
             connectError = "MeetingRush couldn't read its saved Google sign-ins from the keychain."
             return
         }
-        let issuers = GoogleClient.backfilledIssuers(
-            accounts: secrets.refreshTokens.keys,
-            existing: secrets.refreshTokenIssuers,
-            userID: clientID
-        )
-        if issuers != secrets.refreshTokenIssuers {
-            secrets.refreshTokenIssuers = issuers
-            saveSecrets()
+        // The key stays until the save works, so a failed save is retried on the next launch.
+        if hadOwnClient, saveSecrets() {
+            UserDefaults.standard.removeObject(forKey: Keys.legacyClientID)
         }
     }
 
@@ -85,18 +62,8 @@ final class GoogleCalendarProvider: CalendarProvider {
         Self.builtInClient != nil
     }
 
-    /// The client sign-in and token refresh use.
-    var effectiveClient: GoogleClient? {
-        GoogleClient.effective(userID: clientID, userSecret: clientSecret, builtIn: Self.builtInClient)
-    }
-
-    /// Whether the user's own client replaces a built-in one.
-    var usesOwnClient: Bool {
-        hasBuiltInClient && effectiveClient != Self.builtInClient
-    }
-
     var canConnect: Bool {
-        effectiveClient != nil && !isConnecting && !secretsUnreadable
+        hasBuiltInClient && !isConnecting && !secretsUnreadable
     }
 
     // MARK: CalendarProvider
@@ -223,7 +190,7 @@ final class GoogleCalendarProvider: CalendarProvider {
             let pkce = GoogleOAuth.PKCE.generate()
             let state = GoogleOAuth.randomToken()
             let redirectURI = "http://127.0.0.1:\(port)"
-            guard let client = effectiveClient else { throw GoogleError.noClient }
+            guard let client = Self.builtInClient else { throw GoogleError.noClient }
             NSWorkspace.shared.open(GoogleOAuth.authorizationURL(clientID: client.id, redirectURI: redirectURI, pkce: pkce, state: state))
 
             let target = try await withTaskCancellationHandler {
@@ -289,9 +256,9 @@ final class GoogleCalendarProvider: CalendarProvider {
             return token.value
         }
         guard let refreshToken = secrets.refreshTokens[account] else { throw GoogleError.signInExpired }
-        guard let client = effectiveClient else { throw GoogleError.noClient }
-        // A refresh token only works with the client that issued it, so a changed client needs a fresh sign-in.
-        guard client.canRefresh(tokenIssuer: secrets.refreshTokenIssuers?[account], userID: clientID) else {
+        guard let client = Self.builtInClient else { throw GoogleError.noClient }
+        // A refresh token only works with the client that issued it, such as the user's own in older releases.
+        guard client.canRefresh(tokenIssuer: secrets.refreshTokenIssuers?[account]) else {
             throw GoogleError.differentClient
         }
         let tokens = try await requestToken(client: client, ["refresh_token": refreshToken, "grant_type": "refresh_token"])
@@ -333,23 +300,24 @@ final class GoogleCalendarProvider: CalendarProvider {
         return (body?["error"] as? [String: Any])?["message"] as? String
     }
 
-    private func saveSecrets() {
-        guard !secretsUnreadable, let data = try? JSONEncoder().encode(secrets) else { return }
-        Keychain.write(data, service: Secrets.service, account: Secrets.account)
+    @discardableResult
+    private func saveSecrets() -> Bool {
+        guard !secretsUnreadable, let data = try? JSONEncoder().encode(secrets) else { return false }
+        return Keychain.write(data, service: Secrets.service, account: Secrets.account)
     }
 
     private enum Keys {
-        static let clientID = "googleClientID"
+        /// The user's own client ID, from releases before the built-in client.
+        static let legacyClientID = "googleClientID"
         static let accounts = "googleAccounts"
     }
 }
 
 private struct Secrets: Codable {
-    /// The user's own client secret; the built-in one lives only in the app bundle.
-    var clientSecret = ""
     /// Keyed by account email.
     var refreshTokens: [String: String] = [:]
     /// The client ID that issued each account's refresh token; optional so secrets saved before it still decode.
+    /// Secrets from older releases also hold a `clientSecret`, which decoding ignores and the next save drops.
     var refreshTokenIssuers: [String: String]?
 
     // One item for everything, so a rebuild with a new ad-hoc signature prompts for keychain access only once.
@@ -388,8 +356,8 @@ enum GoogleError: LocalizedError {
         switch self {
         case .signInFailed(let reason): "Sign-in failed: \(reason)"
         case .signInExpired: "Google sign-in expired. Remove the account and connect it again."
-        case .differentClient: "Connected with a different OAuth client. Remove the account and connect it again."
-        case .noClient: "No Google OAuth client is set up. Enter your own in Settings."
+        case .differentClient: "This account must connect again with the built-in client. Remove it and connect it again."
+        case .noClient: "This build has no Google OAuth client. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to local.mk."
         case .requestFailed(let status, let message): message ?? "Google returned HTTP \(status)."
         }
     }

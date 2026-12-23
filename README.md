@@ -25,20 +25,9 @@ While the app is unverified, Google shows a "Google hasn't verified this app" wa
 MeetingRush only asks for read-only calendar access.
 A Google Workspace admin may need to allow the client before a work account can connect.
 If the same account is also added to Calendar.app, each meeting still alerts once.
+If you connected an account with your own OAuth client in an earlier release, remove it and connect it again.
 
-### Using your own OAuth client
-
-Builds without the built-in client, such as `make run`, need your own, and you can use one in any build:
-
-1. In the [Google Cloud console](https://console.cloud.google.com/), create a project.
-2. Under **APIs & Services → Library**, enable the **Google Calendar API**.
-3. Under **Google Auth Platform**, fill in **Branding** (an app name and your email) and set **Audience** to **External**.
-   Then either add yourself as a test user, in which case Google signs you out every 7 days, or click **Publish app**, which shows a "Google hasn't verified this app" warning when you connect and doesn't expire.
-4. Under **Clients**, create a client of type **Desktop app** and copy its client ID and secret.
-5. In MeetingRush, open **Settings → Google Calendar**, expand **Use your own OAuth client** if it's shown, paste both, and click **Connect Google Account…**.
-
-Your own client replaces the built-in one, so accounts connected with the other client must connect again.
-To test the built-in client locally, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to an untracked `local.mk`.
+Local builds such as `make run` can connect Google accounts only with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in an untracked `local.mk`, from a client set up as in [docs/RELEASING.md](docs/RELEASING.md#3-add-the-built-in-google-client).
 
 ## Build and run
 

@@ -62,7 +62,7 @@ When it does, create a new one and repeat this step; the next release asks for c
 
 ### 3. Add the built-in Google client
 
-Releases embed MeetingRush's own Google OAuth client, so users can connect Google Calendar without a Google Cloud project of their own.
+Releases embed MeetingRush's own Google OAuth client, the only one users can connect Google Calendar with.
 The release workflow fails without it.
 
 1. Sign in to the [Google Cloud console](https://console.cloud.google.com/) with the MeetingRush Google account, and create or open the MeetingRush project.
